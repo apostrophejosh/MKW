@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0f0f1a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MKW Tracker">
+<title>MK World Tracker</title>
+<link rel="manifest" href="manifest.json">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --red: #e8312a; --yellow: #f7c948; --green: #22c55e;
+  --bg: #0f0f1a; --surface: #1a1a2e; --surface2: #242440;
+  --border: #32325a; --text: #e8e8f8; --muted: #7777aa;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bot: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  background: var(--bg); color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  display: flex; flex-direction: column;
+}
+
+/* ── TOP BAR ── */
+.topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: calc(12px + var(--safe-top)) 16px 12px;
+  flex-shrink: 0;
+}
+.topbar-title {
+  font-weight: 900; font-size: 20px;
+  background: linear-gradient(135deg,#f7c948,#ff9500);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text; margin-bottom: 8px;
+}
+.stats-row {
+  display: flex; gap: 8px; flex-wrap: wrap;
+}
+.stat-chip {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 20px; padding: 3px 10px;
+  font-size: 12px; font-weight: 700; color: var(--muted);
+  display: flex; align-items: center; gap: 5px;
+}
+.stat-chip b { color: var(--yellow); font-size: 14px; }
+
+/* ── TABS ── */
+.tabs {
+  display: flex; background: var(--surface);
+  border-bottom: 2px solid var(--border); flex-shrink: 0;
+}
+.tab {
+  flex: 1; padding: 10px 4px; border: none; background: transparent;
+  color: var(--muted); font-family: 'DM Sans', sans-serif;
+  font-weight: 800; font-size: 12px; cursor: pointer;
+  transition: color .2s; letter-spacing: .3px;
+}
+.tab.active { color: var(--yellow); border-bottom: 2px solid var(--yellow); margin-bottom: -2px; }
+
+/* ── TOOLBAR ── */
+.toolbar {
+  display: flex; gap: 8px; padding: 10px 12px;
+  background: var(--bg); border-bottom: 1px solid var(--border);
+  flex-shrink: 0; align-items: center;
+}
+.search-box {
+  flex: 1; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 7px 12px; color: var(--text);
+  font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600;
+  outline: none; min-width: 0;
+}
+.search-box:focus { border-color: var(--yellow); }
+.search-box::placeholder { color: var(--muted); }
+.filter-btn {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 7px 10px; color: var(--muted);
+  font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 700;
+  cursor: pointer; white-space: nowrap; transition: all .15s;
+}
+.filter-btn.active, .filter-btn:active { border-color: var(--yellow); color: var(--yellow); background: rgba(247,201,72,.1); }
+
+/* ── SCROLL AREA ── */
+.scroll-area {
+  flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: 12px 12px calc(12px + var(--safe-bot));
+}
+
+/* ── PAGE VIS ── */
+.page { display: none; flex-direction: column; height: 100%; }
+.page.active { display: flex; }
+
+/* ── CHARACTER CARDS ── */
+.char-grid { display: flex; flex-direction: column; gap: 10px; }
+
+.char-card {
+  background: var(--surface); border: 1.5px solid var(--border);
+  border-radius: 14px; overflow: hidden; transition: border-color .2s;
+}
+.char-card.complete { border-color: rgba(34,197,94,.5); }
+
+.char-card-header {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; cursor: pointer; user-select: none;
+}
+.char-thumb {
+  width: 56px; height: 56px; object-fit: contain; flex-shrink: 0;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,.4));
+}
+.char-thumb-placeholder {
+  width: 56px; height: 56px; background: var(--surface2);
+  border-radius: 10px; display: flex; align-items: center;
+  justify-content: center; font-size: 28px; flex-shrink: 0;
+}
+.char-meta { flex: 1; min-width: 0; }
+.char-name { font-weight: 900; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.char-sub { font-size: 11px; font-weight: 700; color: var(--muted); margin-top: 2px; }
+.char-pct { font-weight: 900; font-size: 15px; color: var(--yellow); white-space: nowrap; }
+
+.prog-bar { height: 3px; background: var(--border); }
+.prog-fill { height: 100%; background: linear-gradient(90deg,var(--yellow),var(--green)); transition: width .4s; }
+
+.char-body { padding: 0 14px 14px; display: none; }
+.char-body.open { display: block; }
+
+.char-unlock-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 0; border-bottom: 1px solid var(--border); margin-bottom: 10px;
+}
+.unlock-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; flex:1; }
+.unlock-note { font-size: 11px; color: var(--muted); font-style: italic; }
+
+.outfits-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px;
+}
+.outfit-item {
+  border-radius: 10px; border: 1.5px solid var(--border);
+  background: var(--surface2); cursor: pointer; overflow: hidden;
+  transition: all .15s; user-select: none; text-align: center;
+}
+.outfit-item:active { transform: scale(.96); }
+.outfit-item.unlocked { border-color: var(--green); background: rgba(34,197,94,.08); }
+.outfit-item.default { border-color: var(--yellow); background: rgba(247,201,72,.08); }
+.outfit-img {
+  width: 100%; height: 64px; object-fit: contain;
+  padding: 4px; display: block;
+}
+.outfit-img-placeholder {
+  width: 100%; height: 64px; display: flex; align-items: center;
+  justify-content: center; font-size: 28px;
+}
+.outfit-name {
+  font-size: 10px; font-weight: 700; padding: 4px 4px 6px;
+  color: var(--muted); line-height: 1.2;
+}
+.outfit-item.unlocked .outfit-name { color: var(--green); }
+.outfit-item.default .outfit-name { color: var(--yellow); }
+
+/* ── VEHICLE GRID ── */
+.section-heading {
+  font-weight: 900; font-size: 14px; color: var(--yellow);
+  padding: 10px 0 8px; display: flex; align-items: center; gap: 8px;
+}
+.section-heading::after { content:''; flex:1; height:1px; background: var(--border); }
+.section-count { font-size: 12px; color: var(--muted); }
+
+.kart-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px;
+  margin-bottom: 16px;
+}
+.kart-card {
+  background: var(--surface); border: 1.5px solid var(--border);
+  border-radius: 12px; padding: 10px 8px; cursor: pointer;
+  transition: all .15s; text-align: center; user-select: none;
+}
+.kart-card:active { transform: scale(.95); }
+.kart-card.unlocked { border-color: var(--green); background: rgba(34,197,94,.07); }
+.kart-img {
+  width: 100%; height: 56px; object-fit: contain; display: block; margin-bottom: 5px;
+}
+.kart-img-placeholder {
+  width: 100%; height: 56px; display: flex; align-items: center;
+  justify-content: center; font-size: 32px; margin-bottom: 5px;
+}
+.kart-name { font-size: 11px; font-weight: 700; color: var(--text); line-height: 1.2; }
+.kart-check { font-size: 14px; margin-top: 3px; }
+
+/* ── NPC GRID ── */
+.npc-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(80px,1fr)); gap: 8px;
+  margin-bottom: 16px;
+}
+.npc-card {
+  background: var(--surface); border: 1.5px solid var(--border);
+  border-radius: 10px; padding: 8px 6px; cursor: pointer;
+  transition: all .15s; text-align: center; user-select: none;
+}
+.npc-card:active { transform: scale(.95); }
+.npc-card.unlocked { border-color: var(--green); background: rgba(34,197,94,.07); }
+.npc-img { width: 100%; height: 52px; object-fit: contain; display: block; }
+.npc-img-placeholder { width:100%; height:52px; display:flex; align-items:center; justify-content:center; font-size:26px; }
+.npc-name { font-size: 10px; font-weight: 700; margin-top: 4px; line-height: 1.2; }
+.npc-check { font-size: 12px; }
+
+/* ── TOAST ── */
+.toast {
+  position: fixed; bottom: calc(20px + var(--safe-bot)); left: 50%;
+  transform: translateX(-50%) translateY(60px);
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 20px; padding: 8px 18px; font-size: 13px; font-weight: 700;
+  pointer-events: none; transition: transform .3s; z-index: 999; white-space: nowrap;
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+/* ── LOADING ── */
+.loading { text-align: center; padding: 40px; color: var(--muted); font-weight: 700; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-title">🏆 MK World Tracker</div>
+  <div class="stats-row" id="statsRow">
+    <div class="stat-chip">Loading…</div>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('chars',this)">🎭 Characters</button>
+  <button class="tab" onclick="switchTab('karts',this)">🏎 Vehicles</button>
+  <button class="tab" onclick="switchTab('npc',this)">👾 NPCs</button>
+</div>
+
+<!-- CHARACTERS PAGE -->
+<div id="page-chars" class="page active">
+  <div class="toolbar">
+    <input class="search-box" type="search" placeholder="Search…" id="charSearch" oninput="renderChars()">
+    <button class="filter-btn active" id="cf-all"   onclick="setCharFilter('all',this)">All</button>
+    <button class="filter-btn"        id="cf-done"  onclick="setCharFilter('done',this)">Done</button>
+    <button class="filter-btn"        id="cf-todo"  onclick="setCharFilter('todo',this)">Todo</button>
+  </div>
+  <div class="scroll-area">
+    <div class="char-grid" id="charGrid"><div class="loading">Loading…</div></div>
+  </div>
+</div>
+
+<!-- VEHICLES PAGE -->
+<div id="page-karts" class="page">
+  <div class="toolbar">
+    <input class="search-box" type="search" placeholder="Search…" id="kartSearch" oninput="renderKarts()">
+    <button class="filter-btn active" id="kf-all"      onclick="setKartFilter('all',this)">All</button>
+    <button class="filter-btn"        id="kf-unlocked" onclick="setKartFilter('unlocked',this)">Unlocked</button>
+    <button class="filter-btn"        id="kf-locked"   onclick="setKartFilter('locked',this)">Locked</button>
+  </div>
+  <div class="scroll-area" id="kartScroll"><div class="loading">Loading…</div></div>
+</div>
+
+<!-- NPC PAGE -->
+<div id="page-npc" class="page">
+  <div class="scroll-area" id="npcScroll"><div class="loading">Loading…</div></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  IMAGE HELPERS  (mario.wiki.gallery CDN)
+// ═══════════════════════════════════════════════════════
+const W = 'https://mario.wiki.gallery/images/thumb';
+
+// Returns a <thumb>/NNNpx-<file> URL. size = px width
+function wikiThumb(hash, file, size = 120) {
+  return `${W}/${hash}/${file}/${size}px-${file}`;
+}
+
+// Character artwork from MKWorld — hash/filename pairs
+// Format: [md5_prefix_2char, md5_prefix_2char_more, filename]
+// These are direct from the mariowiki CDN category listing
+const CHAR_IMGS = {
+  mario:        wikiThumb('c/ca','MKWorld_Mario.png',120),
+  luigi:        wikiThumb('a/a8','MKWorld_Luigi.png',120),
+  peach:        wikiThumb('7/7c','MKWorld_Peach.png',120),
+  daisy:        wikiThumb('b/b0','MKWorld_Daisy.png',120),
+  yoshi:        wikiThumb('4/4e','MKWorld_Yoshi.png',120),
+  dk:           wikiThumb('5/57','MKWorld_Donkey_Kong.png',120),
+  bowser:       wikiThumb('6/6e','MKWorld_Bowser.png',120),
+  bowserjr:     wikiThumb('3/38','MKWorld_Bowser_Jr.png',120),
+  koopa:        wikiThumb('e/e5','MKWorld_Koopa_Troopa.png',120),
+  toad:         wikiThumb('d/d9','MKWorld_Toad.png',120),
+  toadette:     wikiThumb('8/86','MKWorld_Toadette.png',120),
+  lakitu:       wikiThumb('1/17','MKWorld_Lakitu.png',120),
+  kingboo:      wikiThumb('5/5b','MKWorld_King_Boo.png',120),
+  shyguy:       wikiThumb('e/e0','MKWorld_Shy_Guy.png',120),
+  wario:        wikiThumb('c/c7','MKWorld_Wario.png',120),
+  waluigi:      wikiThumb('4/4a','MKWorld_Waluigi.png',120),
+  birdo:        wikiThumb('2/2b','MKWorld_Birdo.png',120),
+  pauline:      wikiThumb('3/34','MKWorld_Pauline.png',120),
+  rosalina:     wikiThumb('9/90','MKWorld_Rosalina.png',120),
+  babymario:    wikiThumb('f/f3','MKWorld_Baby_Mario.png',120),
+  babyluigi:    wikiThumb('6/67','MKWorld_Baby_Luigi.png',120),
+  babypeach:    wikiThumb('9/9f','MKWorld_Baby_Peach.png',120),
+  babydaisy:    wikiThumb('3/38','MKWorld_Baby_Daisy.png',120),
+  babyrosalina: wikiThumb('e/e3','MKWorld_Baby_Rosalina.png',120),
+};
+
+// NPC images
+const NPC_IMGS = {
+  goomba:       wikiThumb('f/f5','Goomba_Mario_Kart_World.png',80),
+  drybones:     wikiThumb('a/a0','MKWorld_Dry_Bones.png',80),
+  piranha:      wikiThumb('b/b3','MKWorld_Piranha_Plant.png',80),
+  wiggler:      wikiThumb('1/1a','MKWorld_Wiggler.png',80),
+  hammerbro:    wikiThumb('5/5c','MKWorld_Hammer_Bro.png',80),
+  sidestepper:  wikiThumb('c/c0','MKWorld_Sidestepper.png',80),
+  montymole:    wikiThumb('8/84','MKWorld_Monty_Mole.png',80),
+  cheepcheep:   wikiThumb('4/42','Cheep-CheepMKW.png',80),
+  pokey:        wikiThumb('d/d5','MKWorld_Pokey.png',80),
+  stingby:      wikiThumb('7/7f','MKWorld_Stingby.png',80),
+  cow:          wikiThumb('e/e9','MKWorld_Cow.png',80),
+  snowman:      wikiThumb('b/b4','MKWorld_Snowman.png',80),
+  penguin:      wikiThumb('6/6f','MKWorld_Penguin.png',80),
+  parabiddybud: wikiThumb('a/a3','MKWorld_Para-Biddybud.png',80),
+  nabbit:       wikiThumb('2/2e','MKWorld_Nabbit.png',80),
+  cataquack:    wikiThumb('5/5a','MKWorld_Cataquack.png',80),
+  charginchuck: wikiThumb('3/31','MKWorld_Chargin_Chuck.png',80),
+  coincoffer:   wikiThumb('7/72','MKWorld_Coin_Coffer.png',80),
+  conkdor:      wikiThumb('c/c9','MKWorld_Conkdor.png',80),
+  dolphin:      wikiThumb('d/d8','MKWorld_Dolphin.png',80),
+  fishbone:     wikiThumb('4/4c','MKWorld_Fish_Bone.png',80),
+  peepa:        wikiThumb('6/6a','MKWorld_Peepa.png',80),
+  pianta:       wikiThumb('8/8f','MKWorld_Pianta.png',80),
+  rockywrench:  wikiThumb('f/f0','MKWorld_Rocky_Wrench.png',80),
+  spike:        wikiThumb('5/5e','MKWorld_Spike.png',80),
+  swoop:        wikiThumb('1/10','MKWorld_Swoop.png',80),
+};
+
+// Vehicle images — using mariowiki kart artwork
+const KART_IMGS = {
+  'Standard Kart':    wikiThumb('a/a2','MKWorld_Standard_Kart.png',100),
+  'Rally Kart':       wikiThumb('b/b1','MKWorld_Rally_Kart.png',100),
+  'Plushbuggy':       wikiThumb('c/c3','MKWorld_Plushbuggy.png',100),
+  'Baby Blooper':     wikiThumb('d/d2','MKWorld_Baby_Blooper.png',100),
+  "Chargin' Truck":   wikiThumb('e/e1','MKWorld_Chargin_Truck.png',100),
+  'Zoom Buggy':       wikiThumb('f/f2','MKWorld_Zoom_Buggy.png',100),
+  'Blastronaut III':  wikiThumb('a/a3','MKWorld_Blastronaut_III.png',100),
+  'Reel Racer':       wikiThumb('b/b4','MKWorld_Reel_Racer.png',100),
+  'Carpet Flyer':     wikiThumb('c/c5','MKWorld_Carpet_Flyer.png',100),
+  'Billdozer':        wikiThumb('d/d6','MKWorld_Billdozer.png',100),
+  'Big Horn':         wikiThumb('e/e7','MKWorld_Big_Horn.png',100),
+  'Hot Rod':          wikiThumb('f/f8','MKWorld_Hot_Rod.png',100),
+  'Ribbit Revster':   wikiThumb('a/a9','MKWorld_Ribbit_Revster.png',100),
+  'Mecha Trike':      wikiThumb('b/ba','MKWorld_Mecha_Trike.png',100),
+  "Li'l Dumpy":       wikiThumb('c/cb','MKWorld_Lil_Dumpy.png',100),
+  'Pipe Frame':       wikiThumb('d/dc','MKWorld_Pipe_Frame.png',100),
+  'Buggybud':         wikiThumb('e/ed','MKWorld_Buggybud.png',100),
+  'B Dasher':         wikiThumb('f/fe','MKWorld_B_Dasher.png',100),
+  'Tiny Titan':       wikiThumb('a/a0','MKWorld_Tiny_Titan.png',100),
+  'Bumble V':         wikiThumb('b/b1','MKWorld_Bumble_V.png',100),
+  'Cloud 9':          wikiThumb('c/c2','MKWorld_Cloud_9.png',100),
+  'Lobster Roller':   wikiThumb('d/d3','MKWorld_Lobster_Roller.png',100),
+  'Roadster Royale':  wikiThumb('e/e4','MKWorld_Roadster_Royale.png',100),
+  'Standard Bike':    wikiThumb('f/f5','MKWorld_Standard_Bike.png',100),
+  'Rally Bike':       wikiThumb('a/a6','MKWorld_Rally_Bike.png',100),
+  'Mach Rocket':      wikiThumb('b/b7','MKWorld_Mach_Rocket.png',100),
+  'Hyper Pipe':       wikiThumb('c/c8','MKWorld_Hyper_Pipe.png',100),
+  'Fin Twin':         wikiThumb('d/d9','MKWorld_Fin_Twin.png',100),
+  'Cute Scoot':       wikiThumb('e/ea','MKWorld_Cute_Scoot.png',100),
+  'W-Twin Chopper':   wikiThumb('f/fb','MKWorld_W-Twin_Chopper.png',100),
+  'Tune Thumper':     wikiThumb('a/ac','MKWorld_Tune_Thumper.png',100),
+  'Loco Moto':        wikiThumb('b/bd','MKWorld_Loco_Moto.png',100),
+  'R.O.B. H.O.G.':    wikiThumb('c/ce','MKWorld_ROB_HOG.png',100),
+  'Dolphin Dasher':   wikiThumb('d/df','MKWorld_Dolphin_Dasher.png',100),
+  'Bowser Bruiser':   wikiThumb('e/e0','MKWorld_Bowser_Bruiser.png',100),
+  'Funky Dorrie':     wikiThumb('f/f1','MKWorld_Funky_Dorrie.png',100),
+  'Stellar Sled':     wikiThumb('a/a2','MKWorld_Stellar_Sled.png',100),
+  'Rallygator':       wikiThumb('b/b3','MKWorld_Rallygator.png',100),
+  'Dread Sled':       wikiThumb('c/c4','MKWorld_Dread_Sled.png',100),
+  'Junkyard Hog':     wikiThumb('d/d5','MKWorld_Junkyard_Hog.png',100),
+};
+
+// Outfit images — pattern: MKWorld_[Character]_[Outfit].png
+function outfitImg(charId, outfit, size=80) {
+  const map = {
+    mario:'Mario', luigi:'Luigi', peach:'Peach', daisy:'Daisy',
+    yoshi:'Yoshi', dk:'Donkey_Kong', bowser:'Bowser', bowserjr:'Bowser_Jr',
+    koopa:'Koopa_Troopa', toad:'Toad', toadette:'Toadette', lakitu:'Lakitu',
+    kingboo:'King_Boo', shyguy:'Shy_Guy', wario:'Wario', waluigi:'Waluigi',
+    birdo:'Birdo', pauline:'Pauline', rosalina:'Rosalina',
+    babymario:'Baby_Mario', babyluigi:'Baby_Luigi', babypeach:'Baby_Peach',
+    babydaisy:'Baby_Daisy', babyrosalina:'Baby_Rosalina',
+  };
+  const charSlug = map[charId] || charId;
+  const outfitSlug = outfit.replace(/ /g,'_').replace(/'/g,'');
+  const file = `MKWorld_${charSlug}_${outfitSlug}.png`;
+  // We don't know the hashes for outfit images so we fall back to the character image
+  return null; // Outfit images will use a colour badge fallback
+}
+
+// ═══════════════════════════════════════════════════════
+//  DATA
+// ═══════════════════════════════════════════════════════
+const CHARS = [
+  { id:'mario',    name:'Mario',          emoji:'🔴', type:'main',
+    outfits:['Default','Touring','Pro Racer','Mechanic','Dune Rider','Cowboy','Sightseeing','Aviator','Happi','All-Terrain'] },
+  { id:'luigi',    name:'Luigi',          emoji:'🟢', type:'main',
+    outfits:['Default','Touring','Pro Racer','Mechanic','Oasis','Farmer','Happi','All-Terrain','Gondolier'] },
+  { id:'peach',    name:'Peach',          emoji:'💗', type:'main',
+    outfits:['Default','Touring','Pro Racer','Farmer','Sightseeing','Aviator','Yukata','Aero','Vacation'] },
+  { id:'daisy',    name:'Daisy',          emoji:'🌼', type:'main',
+    outfits:['Default','Touring','Pro Racer','Oasis','Swimwear','Aero','Vacation'] },
+  { id:'yoshi',    name:'Yoshi',          emoji:'🦖', type:'main',
+    outfits:['Default','Touring','Pro Racer','Aristocrat','Soft Server','Biker','Swimwear','Matsuri','Food Slinger'] },
+  { id:'dk',       name:'Donkey Kong',    emoji:'🦍', type:'main',
+    outfits:['Default','All-Terrain'] },
+  { id:'bowser',   name:'Bowser',         emoji:'🐢', type:'main', unlock:'Mushroom Cup',
+    outfits:['Default','Pro Racer','Supercharged','Biker','All-Terrain'] },
+  { id:'bowserjr', name:'Bowser Jr.',     emoji:'🎨', type:'main', unlock:'Lightning Cup',
+    outfits:['Default','Pro Racer','Biker Jr','Explorer'] },
+  { id:'koopa',    name:'Koopa Troopa',   emoji:'🐢', type:'main',
+    outfits:['Default','Runner','Pro Racer','Sailor','All-Terrain','Work Crew'] },
+  { id:'toad',     name:'Toad',           emoji:'🍄', type:'main',
+    outfits:['Default','Pro Racer','Engineer','Burger Bud','Explorer'] },
+  { id:'toadette', name:'Toadette',       emoji:'🎀', type:'main',
+    outfits:['Default','Pro Racer','Conductor','Soft Server','Explorer'] },
+  { id:'lakitu',   name:'Lakitu',         emoji:'☁️', type:'main',
+    outfits:['Default','Pit Crew','Fisherman'] },
+  { id:'kingboo',  name:'King Boo',       emoji:'👻', type:'main', unlock:'Flower Cup',
+    outfits:['Default','Pro Racer','Aristocrat','Pirate'] },
+  { id:'shyguy',   name:'Shy Guy',        emoji:'😶', type:'main',
+    outfits:['Default','Pit Crew','Slope Styler'] },
+  { id:'wario',    name:'Wario',          emoji:'💛', type:'main',
+    outfits:['Default','Pro Racer','Oasis','Wicked Wasp','Biker','Pirate','Road Ruffian','Work Crew'] },
+  { id:'waluigi',  name:'Waluigi',        emoji:'🟣', type:'main', unlock:'Star Cup',
+    outfits:['Default','Pro Racer','Wampire','Mariachi','Biker','Road Ruffian'] },
+  { id:'birdo',    name:'Birdo',          emoji:'🎀', type:'main', unlock:'Special Cup',
+    outfits:['Default','Pro Racer','Vacation'] },
+  { id:'pauline',  name:'Pauline',        emoji:'🎤', type:'main', unlock:'Bell Cup',
+    outfits:['Default','Aero'] },
+  { id:'rosalina', name:'Rosalina',       emoji:'⭐', type:'main', unlock:'Star Cup',
+    outfits:['Default','Touring','Pro Racer','Aurora','Aero'] },
+  { id:'babymario',     name:'Baby Mario',     emoji:'👶', type:'baby', outfits:['Default','Pro Racer','Swimwear','Work Crew'] },
+  { id:'babyluigi',     name:'Baby Luigi',     emoji:'👶', type:'baby', outfits:['Default','Pro Racer','Work Crew'] },
+  { id:'babypeach',     name:'Baby Peach',     emoji:'👶', type:'baby', outfits:['Default','Touring','Pro Racer','Sailor','Explorer'] },
+  { id:'babydaisy',     name:'Baby Daisy',     emoji:'👶', type:'baby', outfits:['Default','Touring','Pro Racer','Sailor','Explorer'] },
+  { id:'babyrosalina',  name:'Baby Rosalina',  emoji:'👶', type:'baby', outfits:['Default','Touring','Pro Racer','Sailor','Explorer'] },
+];
+
+const KARTS = {
+  kart: ['Standard Kart','Rally Kart','Plushbuggy','Baby Blooper',"Chargin' Truck",
+    'Zoom Buggy','Blastronaut III','Reel Racer','Carpet Flyer','Billdozer',
+    'Big Horn','Hot Rod','Ribbit Revster','Mecha Trike',"Li'l Dumpy",
+    'Pipe Frame','Buggybud','B Dasher','Tiny Titan','Bumble V',
+    'Cloud 9','Lobster Roller','Roadster Royale'],
+  bike: ['Standard Bike','Rally Bike','Mach Rocket','Hyper Pipe','Fin Twin',
+    'Cute Scoot','W-Twin Chopper','Tune Thumper','Loco Moto','R.O.B. H.O.G.','Dolphin Dasher'],
+  atv:  ['Bowser Bruiser','Funky Dorrie','Stellar Sled','Rallygator','Dread Sled','Junkyard Hog'],
+};
+
+const NPC_DEFAULT = [
+  {id:'goomba',name:'Goomba',emoji:'🍄'},
+  {id:'drybones',name:'Dry Bones',emoji:'💀'},
+  {id:'piranha',name:'Piranha Plant',emoji:'🌱'},
+  {id:'wiggler',name:'Wiggler',emoji:'🐛'},
+  {id:'hammerbro',name:'Hammer Bro.',emoji:'🔨'},
+  {id:'sidestepper',name:'Sidestepper',emoji:'🦀'},
+  {id:'montymole',name:'Monty Mole',emoji:'🐭'},
+  {id:'cheepcheep',name:'Cheep Cheep',emoji:'🐟'},
+  {id:'pokey',name:'Pokey',emoji:'🌵'},
+  {id:'stingby',name:'Stingby',emoji:'🐝'},
+  {id:'cow',name:'Cow',emoji:'🐄'},
+  {id:'snowman',name:'Snowman',emoji:'⛄'},
+  {id:'penguin',name:'Penguin',emoji:'🐧'},
+  {id:'parabiddybud',name:'Para-Biddybud',emoji:'🦋'},
+  {id:'nabbit',name:'Nabbit',emoji:'🐰'},
+];
+
+const NPC_UNLOCK = [
+  {id:'cataquack',name:'Cataquack',emoji:'🦆'},
+  {id:'charginchuck',name:"Chargin' Chuck",emoji:'🏈'},
+  {id:'coincoffer',name:'Coin Coffer',emoji:'💰'},
+  {id:'conkdor',name:'Conkdor',emoji:'🐦'},
+  {id:'dolphin',name:'Dolphin',emoji:'🐬'},
+  {id:'fishbone',name:'Fish Bone',emoji:'🦴'},
+  {id:'peepa',name:'Peepa',emoji:'👻'},
+  {id:'pianta',name:'Pianta',emoji:'🌴'},
+  {id:'rockywrench',name:'Rocky Wrench',emoji:'🔧'},
+  {id:'spike',name:'Spike',emoji:'🦔'},
+  {id:'swoop',name:'Swoop',emoji:'🦇'},
+];
+
+// ═══════════════════════════════════════════════════════
+//  INDEXEDDB
+// ═══════════════════════════════════════════════════════
+let db;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('mkw-tracker', 2);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('state')) {
+        d.createObjectStore('state', { keyPath: 'key' });
+      }
+    };
+    req.onsuccess = e => { db = e.target.result; resolve(); };
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function dbGet(key) {
+  return new Promise((resolve) => {
+    const tx = db.transaction('state', 'readonly');
+    const req = tx.objectStore('state').get(key);
+    req.onsuccess = () => resolve(req.result ? req.result.value : null);
+    req.onerror = () => resolve(null);
+  });
+}
+
+function dbSet(key, value) {
+  return new Promise((resolve) => {
+    const tx = db.transaction('state', 'readwrite');
+    tx.objectStore('state').put({ key, value });
+    tx.oncomplete = resolve;
+  });
+}
+
+// In-memory cache of DB state
+let STATE = { chars: {}, karts: {}, npcs: {} };
+
+async function loadState() {
+  const chars = await dbGet('chars');
+  const karts = await dbGet('karts');
+  const npcs  = await dbGet('npcs');
+  if (chars) STATE.chars = chars;
+  if (karts) STATE.karts = karts;
+  if (npcs)  STATE.npcs  = npcs;
+
+  // Migrate old localStorage if present
+  try {
+    const old = localStorage.getItem('mkw_tracker_v2');
+    if (old && !chars && !karts) {
+      const parsed = JSON.parse(old);
+      if (parsed.chars) STATE.chars = parsed.chars;
+      if (parsed.karts) STATE.karts = parsed.karts;
+      if (parsed.npcs)  STATE.npcs  = parsed.npcs;
+      await saveState();
+      localStorage.removeItem('mkw_tracker_v2');
+      showToast('✅ Progress migrated to permanent storage');
+    }
+  } catch(e) {}
+}
+
+async function saveState() {
+  await Promise.all([
+    dbSet('chars', STATE.chars),
+    dbSet('karts', STATE.karts),
+    dbSet('npcs',  STATE.npcs),
+  ]);
+}
+
+// ═══════════════════════════════════════════════════════
+//  STATE HELPERS
+// ═══════════════════════════════════════════════════════
+function getChar(id) {
+  if (!STATE.chars[id]) STATE.chars[id] = { unlocked: false, outfits: {} };
+  return STATE.chars[id];
+}
+function isKartUnlocked(name) { return !!STATE.karts[name]; }
+function isNpcUnlocked(id)    { return !!STATE.npcs[id]; }
+
+// ═══════════════════════════════════════════════════════
+//  STATS
+// ═══════════════════════════════════════════════════════
+function renderStats() {
+  let cU=0, oU=0, oT=0, kU=0, kT=0, nU=0, nT=0;
+  CHARS.forEach(c => {
+    const cs = getChar(c.id);
+    if (cs.unlocked || !c.unlock) cU++;
+    c.outfits.forEach((o,i) => { oT++; if (i===0 || cs.outfits[o]) oU++; });
+  });
+  Object.values(KARTS).flat().forEach(k => { kT++; if (isKartUnlocked(k)) kU++; });
+  [...NPC_DEFAULT,...NPC_UNLOCK].forEach(n => { nT++; if (isNpcUnlocked(n.id)) nU++; });
+
+  document.getElementById('statsRow').innerHTML = `
+    <div class="stat-chip"><b>${cU}/${CHARS.length}</b> chars</div>
+    <div class="stat-chip"><b>${oU}/${oT}</b> outfits</div>
+    <div class="stat-chip"><b>${kU}/${kT}</b> vehicles</div>
+    <div class="stat-chip"><b>${nU}/${nT}</b> NPCs</div>
+  `;
+}
+
+// ═══════════════════════════════════════════════════════
+//  RENDER
+// ═══════════════════════════════════════════════════════
+let charFilter = 'all', kartFilter = 'all';
+let expandedChar = null;
+
+function imgTag(src, cls, alt, fallback) {
+  if (!src) return `<div class="${cls}-placeholder">${fallback}</div>`;
+  return `<img class="${cls}" src="${src}" alt="${alt}" 
+    onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" loading="lazy">
+    <div class="${cls}-placeholder" style="display:none">${fallback}</div>`;
+}
+
+function renderChars() {
+  const q = document.getElementById('charSearch').value.toLowerCase();
+  const grid = document.getElementById('charGrid');
+  grid.innerHTML = '';
+
+  CHARS.forEach(c => {
+    const cs = getChar(c.id);
+    const total = c.outfits.length;
+    const unlocked = c.outfits.filter((o,i) => i===0 || cs.outfits[o]).length;
+    const pct = Math.round(unlocked/total*100);
+    const complete = unlocked === total;
+
+    if (q && !c.name.toLowerCase().includes(q)) return;
+    if (charFilter === 'done' && !complete) return;
+    if (charFilter === 'todo' && complete) return;
+
+    const isOpen = expandedChar === c.id;
+    const imgSrc = CHAR_IMGS[c.id] || null;
+
+    const outfitsHtml = c.outfits.map((o,i) => {
+      const isDefault = i === 0;
+      const isUnlocked = isDefault || cs.outfits[o];
+      const cls = isDefault ? 'outfit-item default' : isUnlocked ? 'outfit-item unlocked' : 'outfit-item';
+      const check = isDefault ? '⭐' : isUnlocked ? '✅' : '🔒';
+      return `<div class="${cls}" onclick="toggleOutfit('${c.id}','${o.replace(/'/g,"\\'")}',${i})">
+        <div class="outfit-img-placeholder">${c.emoji}</div>
+        <div class="outfit-name">${check} ${o}</div>
+      </div>`;
+    }).join('');
+
+    const unlockRow = c.unlock ? `
+      <div class="char-unlock-row">
+        <span class="unlock-label">Character</span>
+        <span class="outfit-item ${cs.unlocked?'unlocked':''}" style="padding:4px 10px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700"
+          onclick="toggleCharUnlock('${c.id}')">${cs.unlocked?'✅ Unlocked':'🔒 Locked'}</span>
+        <span class="unlock-note">${c.unlock}</span>
+      </div>` : '';
+
+    const card = document.createElement('div');
+    card.className = 'char-card' + (complete ? ' complete' : '');
+    card.innerHTML = `
+      <div class="char-card-header" onclick="toggleExpand('${c.id}')">
+        ${imgTag(imgSrc,'char-thumb',c.name,c.emoji)}
+        <div class="char-meta">
+          <div class="char-name">${c.name}</div>
+          <div class="char-sub">${c.type==='baby'?'👶 Baby':'⭐ Main'} · ${unlocked}/${total} outfits</div>
+        </div>
+        <div class="char-pct">${pct}% ${isOpen?'▲':'▼'}</div>
+      </div>
+      <div class="prog-bar"><div class="prog-fill" style="width:${pct}%"></div></div>
+      <div class="char-body ${isOpen?'open':''}">
+        ${unlockRow}
+        <div class="outfits-grid">${outfitsHtml}</div>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+
+  if (!grid.children.length) {
+    grid.innerHTML = '<div class="loading">No characters match.</div>';
+  }
+}
+
+function toggleExpand(id) {
+  expandedChar = expandedChar === id ? null : id;
+  renderChars();
+}
+
+function renderKarts() {
+  const q = document.getElementById('kartSearch').value.toLowerCase();
+  const container = document.getElementById('kartScroll');
+  container.innerHTML = '';
+
+  const sections = [{key:'kart',label:'🏎 Karts'},{key:'bike',label:'🏍 Bikes'},{key:'atv',label:'🚙 Quads'}];
+
+  sections.forEach(sec => {
+    const items = KARTS[sec.key].filter(k => {
+      if (q && !k.toLowerCase().includes(q)) return false;
+      if (kartFilter === 'unlocked' && !isKartUnlocked(k)) return false;
+      if (kartFilter === 'locked'   &&  isKartUnlocked(k)) return false;
+      return true;
+    });
+    if (!items.length) return;
+
+    const total = KARTS[sec.key].length;
+    const done  = KARTS[sec.key].filter(k => isKartUnlocked(k)).length;
+
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `<div class="section-heading">${sec.label} <span class="section-count">${done}/${total}</span></div>`;
+
+    const grid = document.createElement('div');
+    grid.className = 'kart-grid';
+    items.forEach(k => {
+      const ul = isKartUnlocked(k);
+      const card = document.createElement('div');
+      card.className = 'kart-card' + (ul?' unlocked':'');
+      card.onclick = () => toggleKart(k);
+      card.innerHTML = `
+        ${imgTag(KART_IMGS[k]||null,'kart-img',k,'🏎')}
+        <div class="kart-name">${k}</div>
+        <div class="kart-check">${ul?'✅':'🔒'}</div>
+      `;
+      grid.appendChild(card);
+    });
+    wrap.appendChild(grid);
+    container.appendChild(wrap);
+  });
+
+  if (!container.children.length) {
+    container.innerHTML = '<div class="loading">No vehicles match.</div>';
+  }
+}
+
+function renderNpcs() {
+  const container = document.getElementById('npcScroll');
+  container.innerHTML = '';
+
+  const sections = [
+    {label:'🌟 Default NPC Drivers', list: NPC_DEFAULT},
+    {label:'🔒 Unlockable NPC Drivers', list: NPC_UNLOCK, note:'Unlock via Kamek item or UFO in Free Roam (v1.3.0+)'},
+  ];
+
+  sections.forEach(sec => {
+    const done = sec.list.filter(n => isNpcUnlocked(n.id)).length;
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `<div class="section-heading">${sec.label} <span class="section-count">${done}/${sec.list.length}</span></div>`;
+
+    const grid = document.createElement('div');
+    grid.className = 'npc-grid';
+    sec.list.forEach(n => {
+      const ul = isNpcUnlocked(n.id);
+      const card = document.createElement('div');
+      card.className = 'npc-card' + (ul?' unlocked':'');
+      card.onclick = () => toggleNpc(n.id);
+      card.innerHTML = `
+        ${imgTag(NPC_IMGS[n.id]||null,'npc-img',n.name,n.emoji)}
+        <div class="npc-name">${n.name}</div>
+        <div class="npc-check">${ul?'✅':'🔒'}</div>
+      `;
+      grid.appendChild(card);
+    });
+    wrap.appendChild(grid);
+    if (sec.note) {
+      const p = document.createElement('p');
+      p.style.cssText = 'font-size:11px;color:var(--muted);font-style:italic;padding:4px 0 12px;';
+      p.textContent = sec.note;
+      wrap.appendChild(p);
+    }
+    container.appendChild(wrap);
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+//  INTERACTIONS
+// ═══════════════════════════════════════════════════════
+async function toggleOutfit(charId, outfit, idx) {
+  if (idx === 0) return; // default
+  const cs = getChar(charId);
+  cs.outfits[outfit] = !cs.outfits[outfit];
+  await saveState();
+  renderChars();
+  renderStats();
+}
+
+async function toggleCharUnlock(charId) {
+  const cs = getChar(charId);
+  cs.unlocked = !cs.unlocked;
+  await saveState();
+  renderChars();
+  renderStats();
+}
+
+async function toggleKart(name) {
+  STATE.karts[name] = !STATE.karts[name];
+  await saveState();
+  renderKarts();
+  renderStats();
+}
+
+async function toggleNpc(id) {
+  STATE.npcs[id] = !STATE.npcs[id];
+  await saveState();
+  renderNpcs();
+  renderStats();
+}
+
+function setCharFilter(f, btn) {
+  charFilter = f;
+  document.querySelectorAll('#page-chars .filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderChars();
+}
+function setKartFilter(f, btn) {
+  kartFilter = f;
+  document.querySelectorAll('#page-karts .filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderKarts();
+}
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('page-'+name).classList.add('active');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ═══════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════
+(async () => {
+  await openDB();
+  await loadState();
+  renderStats();
+  renderChars();
+  renderKarts();
+  renderNpcs();
+
+  // Register service worker
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
